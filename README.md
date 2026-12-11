@@ -1,6 +1,6 @@
 # MedDecisions: Tri-State Clinical Question Verification Benchmark & Evaluation
 
-A structured benchmark and empirical evaluation suite for tri-state (`true`, `false`, `uncertain`) clinical question verification across **41 medical specialties** (**4,100 questions** total), evaluating `pplx-decider-flash` via the `ollama.systemone` probabilistic decision interface.
+A structured benchmark and empirical evaluation suite for tri-state (`true`, `false`, `uncertain`) clinical question verification across **41 medical specialties** (**4,100 questions** total). It includes a `pplx-decider-flash` evaluation through the `ollama.systemone` probabilistic decision interface and Ollama chat-based evaluations through `eval_llm.py`.
 
 For the full conference-length technical analysis, see [`tech_article.md`](tech_article.md).
 
@@ -8,7 +8,15 @@ For the full conference-length technical analysis, see [`tech_article.md`](tech_
 
 ## Key Results Summary
 
-Evaluated sequentially on all 4,100 items in `med_decisions.json` (`40% true`, `40% false`, `20% uncertain`; 100 questions per specialty):
+The headline metrics below are from the sequential `pplx-decider-flash` run recorded in `evaluation_results.json`, evaluated on all 4,100 items in `med_decisions.json` (`40% true`, `40% false`, `20% uncertain`; 100 questions per specialty). The repository also contains two other LLM result files; their accuracy is summarized here, but the files do not record the model name or run configuration, so their provenance cannot be confirmed from the artifacts alone.
+
+| Result file | Correct / Total | Accuracy | Notes |
+| :--- | :---: | :---: | :--- |
+| [`evaluation_results.json`](evaluation_results.json) | 3,780 / 4,100 | 92.20% | `pplx-decider-flash` via `ollama.systemone`; detailed metrics follow. |
+| [`eval_medgemma.json`](eval_medgemma.json) | 3,229 / 4,100 | 78.76% | Archived result; model and run configuration are not recorded in the file. |
+| [`evaluation_llm_results.json`](evaluation_llm_results.json) | 825 / 4,100 | 20.12% | Archived result; model and run configuration are not recorded in the file. |
+
+`eval_llm.py` currently defaults to the Ollama model name `medgemma` and writes to `evaluation_llm_results.json`. That default describes the current script, not necessarily the run that produced the checked-in results. The script does not save the selected model name in its output.
 
 | Metric | Value | 95% Confidence Interval |
 | :--- | :---: | :---: |
@@ -87,7 +95,11 @@ Evaluated sequentially on all 4,100 items in `med_decisions.json` (`40% true`, `
 ├── med_decisions_minimal.json   # Minimal dataset (question, answer)
 ├── eval_decisions.py            # Sequential evaluation harness using ollama.systemone
 ├── evaluation_results.json      # Complete per-question predictions, probabilities, and timings
-├── plot_results.py              # Visualization script
+├── eval_llm.py                  # Ollama chat-based tri-state evaluator (model selectable)
+├── eval_medgemma.json           # Archived LLM evaluation result (model metadata unavailable)
+├── evaluation_llm_results.json  # Archived LLM evaluation result (model metadata unavailable)
+├── plot_results.py              # Generates the root-level specialty accuracy chart
+├── accuracy_by_specialty.png    # Chart generated from evaluation_results.json
 ├── figures/                     # Publication figures (reliability diagram, risk-coverage, specialty CIs)
 ├── tech_article.md              # Full 10-page technical paper analyzing the evaluation results
 └── requirements.txt             # Python dependencies
@@ -123,6 +135,22 @@ python3 eval_decisions.py
 
 Queries `pplx-decider-flash` on every item in `med_decisions.json` and writes aggregate metrics and per-question details to `evaluation_results.json`.
 
+### 4. Run an Ollama chat model evaluation
+
+```bash
+python3 eval_llm.py --model medgemma
+```
+
+The `--model` option accepts an Ollama model name and defaults to `medgemma`. The evaluator writes its summary and per-question predictions to `evaluation_llm_results.json`, replacing that file if it already exists. Ensure the selected model is available in your Ollama instance before starting the 4,100-question run.
+
+### 5. Generate the specialty accuracy chart
+
+```bash
+python3 plot_results.py
+```
+
+This reads `evaluation_results.json` and writes `accuracy_by_specialty.png` in the repository root. The publication figures in `figures/` are checked-in artifacts; this script does not regenerate them.
+
 ---
 
 ## Figures
@@ -130,6 +158,7 @@ Queries `pplx-decider-flash` on every item in `med_decisions.json` and writes ag
 - `figures/fig1_reliability_diagram.png` — 6-bin calibration reliability diagram (`ECE = 0.0766`).
 - `figures/fig2_risk_coverage.png` — Selective prediction accuracy and `false` $\rightarrow$ `true` error count vs. coverage.
 - `figures/fig3_specialty_accuracy.png` — Per-specialty accuracy with 95% Wilson confidence intervals across all 41 specialties.
+- [`accuracy_by_specialty.png`](accuracy_by_specialty.png) — Specialty accuracy chart generated by `plot_results.py` from `evaluation_results.json`.
 
 ---
 
