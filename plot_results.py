@@ -37,23 +37,14 @@ def plot_specialty_accuracy(specialty_stats, output_file="accuracy_by_specialty.
     ]
 
     plt.figure(figsize=(10, 6))
-    bars = plt.bar(specialties, accuracies, color="#3b82f6", edgecolor="#1d4ed8", width=0.55)
+    plt.bar(specialties, accuracies, color="#3b82f6", edgecolor="#1d4ed8", width=0.55)
     plt.xlabel("Speciality", fontsize=12, fontweight="bold")
     plt.ylabel("Accuracy (%)", fontsize=12, fontweight="bold")
-    plt.title("Evaluation Accuracy by Medical Speciality", fontsize=14, fontweight="bold", pad=12)
     plt.ylim(0, 105)
+    plt.yticks(range(0, 101, 10))
     plt.xticks(rotation=45, ha="right", fontsize=10)
+    plt.gca().set_axisbelow(True)
     plt.grid(axis="y", linestyle="--", alpha=0.5)
-
-    for bar, acc in zip(bars, accuracies):
-        plt.text(
-            bar.get_x() + bar.get_width() / 2,
-            bar.get_height() + 1.5,
-            f"{acc:.1f}%",
-            ha="center",
-            va="bottom",
-            fontsize=9,
-        )
 
     plt.tight_layout()
     plt.savefig(output_file, dpi=300)
