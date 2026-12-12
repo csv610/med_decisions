@@ -1,167 +1,125 @@
-# MedDecisions: Tri-State Clinical Question Verification Benchmark & Evaluation
+# MedDecisions
 
-A structured benchmark and empirical evaluation suite for tri-state (`true`, `false`, `uncertain`) clinical question verification across **41 medical specialties** (**4,100 questions** total). It includes a `pplx-decider-flash` evaluation through the `ollama.systemone` probabilistic decision interface and Ollama chat-based evaluations through `eval_llm.py`.
+**A tri-state benchmark for evaluating clinical question verification models.**
 
-For the full conference-length technical analysis, see [`tech_article.md`](tech_article.md).
+MedDecisions contains 4,100 synthetic medical questions across 41 specialties. Each question is labeled `true`, `false`, or `uncertain`. The repository includes the dataset source, validation and evaluation scripts, archived model outputs, and analysis figures.
 
----
+> **Research use only.** This benchmark is not a clinical reference and is not validated for diagnosis, treatment selection, or patient-facing medical advice. Do not use its labels or model outputs to make decisions about patient care.
 
-## Key Results Summary
+For the full technical analysis, see [tech_article.md](tech_article.md).
 
-The headline metrics below are from the sequential `pplx-decider-flash` run recorded in `evaluation_results.json`, evaluated on all 4,100 items in `med_decisions.json` (`40% true`, `40% false`, `20% uncertain`; 100 questions per specialty). The repository also contains two other LLM result files; their accuracy is summarized here, but the files do not record the model name or run configuration, so their provenance cannot be confirmed from the artifacts alone.
+## Dataset at a glance
 
-| Result file | Correct / Total | Accuracy | Notes |
-| :--- | :---: | :---: | :--- |
-| [`evaluation_results.json`](evaluation_results.json) | 3,780 / 4,100 | 92.20% | `pplx-decider-flash` via `ollama.systemone`; detailed metrics follow. |
-| [`eval_medgemma.json`](eval_medgemma.json) | 3,229 / 4,100 | 78.76% | Archived result; model and run configuration are not recorded in the file. |
-| [`evaluation_llm_results.json`](evaluation_llm_results.json) | 825 / 4,100 | 20.12% | Archived result; model and run configuration are not recorded in the file. |
+- **4,100** questions across **41** medical specialties
+- **100** questions per specialty
+- Per specialty: **40 `true`**, **40 `false`**, and **20 `uncertain`** labels
+- Each full record contains a question, answer, specialty, and explanation
+- Synthetic, offline content; no protected health information (PHI)
 
-`eval_llm.py` currently defaults to the Ollama model name `medgemma` and writes to `evaluation_llm_results.json`. That default describes the current script, not necessarily the run that produced the checked-in results. The script does not save the selected model name in its output.
+The benchmark is intentionally balanced by label within each specialty. Its measured performance should not be assumed to represent real-world clinical prevalence or performance.
 
-| Metric | Value | 95% Confidence Interval |
-| :--- | :---: | :---: |
-| **Overall Accuracy** | **92.20%** (3,780 / 4,100) | Wilson CI: `[91.33%, 92.98%]` |
-| **Macro-F1** | **90.44%** | Bootstrap CI: `[89.46%, 91.38%]` |
-| **Multiclass Brier Score** | **0.1300** | Bootstrap CI: `[0.1215, 0.1390]` |
-| **Expected Calibration Error (ECE)** | **0.0766** | Bootstrap CI: `[0.0693, 0.0836]` |
-| **Mean Sequential Latency** | **1.0483 s** | Median: `1.0435 s`, p95: `1.0518 s` |
+## Evaluation snapshot
 
-### Per-Class Performance
+The following results are reported from the checked-in `evaluation_results.json` run: `pplx-decider-flash` queried through `ollama.systemone` on all 4,100 records in `med_decisions.json`.
 
-| Class | Support | Precision | Recall | F1-Score |
-| :--- | :---: | :---: | :---: | :---: |
-| `true` | 1,640 (40%) | 94.40% | 98.66% | 96.48% |
-| `false` | 1,640 (40%) | 91.61% | 93.17% | 92.38% |
-| `uncertain` | 820 (20%) | 88.30% | 77.32% | 82.44% |
+| Metric | Result |
+| --- | ---: |
+| Accuracy | 92.20% (3,780 / 4,100) |
+| Macro F1 | 90.44% |
+| Multiclass Brier score | 0.1300 |
+| Expected calibration error | 0.0766 |
+| Mean query latency | 1.048 s |
 
-- **Confidence-Gated Selective Prediction**: Predictions with top-1 confidence $\ge 0.90$ cover **50.24%** of queries (2,060 / 4,100) at **99.56% accuracy** (1 `false` $\rightarrow$ `true` error). At $\ge 0.95$, coverage is **30.05%** (1,232 / 4,100) at **99.84% accuracy** with **0** `false` $\rightarrow$ `true` errors.
-- **Safety Caveat**: Unassisted deployment yields 320 errors, including 47 `false` $\rightarrow$ `true` endorsements and 186 missed `uncertain` items. This benchmark and model are intended for research and confidence-gated triage analysis only, not autonomous clinical decision-making.
+At a top-class confidence threshold of 0.90, the recorded run covers 50.24% of questions at 99.56% accuracy. At 0.95, it covers 30.05% at 99.84% accuracy. These are measurements on this benchmark, not evidence of clinical safety.
 
-### Accuracy by Medical Specialty
+The repository also contains `eval_medgemma.json` (3,229 / 4,100 correct; 78.76%) and `evaluation_llm_results.json` (825 / 4,100; 20.12%). Those archived files do not record the model name or run configuration, so their provenance cannot be independently confirmed from the artifacts. The current `eval_llm.py` default is `medgemma`; that does not establish which model produced either archived result.
 
-| Specialty | Correct / Total | Accuracy |
-| :--- | :---: | :---: |
-| Allergy & Clinical Immunology | 87 / 100 | 87.00% |
-| Anesthesiology & Pain Medicine | 93 / 100 | 93.00% |
-| Cardiology | 93 / 100 | 93.00% |
-| Clinical Nutrition & Obesity Medicine | 98 / 100 | 98.00% |
-| Clinical Pharmacology & Medication Safety | 95 / 100 | 95.00% |
-| Critical Care & Intensive Care Medicine | 86 / 100 | 86.00% |
-| Dermatology | 97 / 100 | 97.00% |
-| Emergency Medicine & Acute Toxicology | 89 / 100 | 89.00% |
-| Endocrinology | 93 / 100 | 93.00% |
-| Family Medicine & Preventive Care | 87 / 100 | 87.00% |
-| Gastroenterology | 92 / 100 | 92.00% |
-| General Surgery | 93 / 100 | 93.00% |
-| Geriatrics | 94 / 100 | 94.00% |
-| Hematology | 93 / 100 | 93.00% |
-| Infectious Diseases | 94 / 100 | 94.00% |
-| Medical Genetics & Genomics | 87 / 100 | 87.00% |
-| Nephrology | 87 / 100 | 87.00% |
-| Neurology | 89 / 100 | 89.00% |
-| Neurosurgery | 90 / 100 | 90.00% |
-| Obstetrics & Gynecology | 93 / 100 | 93.00% |
-| Occupational, Environmental & Travel Medicine | 91 / 100 | 91.00% |
-| Oncology | 90 / 100 | 90.00% |
-| Ophthalmology | 96 / 100 | 96.00% |
-| Oral & Maxillofacial Surgery & Dentistry | 95 / 100 | 95.00% |
-| Orthopedics | 95 / 100 | 95.00% |
-| Otolaryngology (ENT) | 93 / 100 | 93.00% |
-| Palliative & Supportive Care | 85 / 100 | 85.00% |
-| Pathology & Laboratory Medicine | 87 / 100 | 87.00% |
-| Pediatrics | 93 / 100 | 93.00% |
-| Physical Medicine & Rehabilitation | 97 / 100 | 97.00% |
-| Plastic & Reconstructive Surgery | 92 / 100 | 92.00% |
-| Psychiatry | 93 / 100 | 93.00% |
-| Pulmonology | 93 / 100 | 93.00% |
-| Radiation Oncology & Nuclear Medicine | 92 / 100 | 92.00% |
-| Radiology & Diagnostic Imaging | 90 / 100 | 90.00% |
-| Reproductive Medicine & Infertility | 97 / 100 | 97.00% |
-| Rheumatology | 97 / 100 | 97.00% |
-| Sleep Medicine | 94 / 100 | 94.00% |
-| Transplant Medicine | 91 / 100 | 91.00% |
-| Urology | 98 / 100 | 98.00% |
-| Vascular & Cardiothoracic Surgery | 91 / 100 | 91.00% |
+The `pplx-decider-flash` run made 320 errors, including 47 `false` questions predicted as `true` and 186 `uncertain` questions missed. Review the detailed results and the limitations in [tech_article.md](tech_article.md) before interpreting these metrics.
 
----
+## Repository contents
 
-## Repository Structure
+| Path | Description |
+| --- | --- |
+| `data_catalog/` | Specialty modules containing the source questions and explanations |
+| `build_dataset.py` | Compiles and validates the source modules |
+| `med_decisions.json` | Full dataset with specialty and explanation fields |
+| `med_decisions_minimal.json` | Compact dataset with question and answer fields |
+| `eval_decisions.py` | Evaluates with the Ollama System One decision interface |
+| `eval_llm.py` | Evaluates an Ollama chat model |
+| `evaluation_results.json` | Detailed results from the `pplx-decider-flash` run |
+| `eval_medgemma.json`, `evaluation_llm_results.json` | Archived LLM evaluation outputs; run metadata is unavailable |
+| `plot_results.py` | Generates the specialty accuracy chart from `evaluation_results.json` |
+| `accuracy_by_specialty.png`, `figures/` | Evaluation visualizations |
+| `tech_article.md` | Full technical analysis of the benchmark and results |
 
-```text
-.
-├── build_dataset.py             # Compiles & validates the 41-specialty dataset from data_catalog/
-├── data_catalog/                # 41 Python modules (100 questions each: 40 true, 40 false, 20 uncertain)
-├── med_decisions.json           # Full dataset (question, answer, specialty, explanation)
-├── med_decisions_minimal.json   # Minimal dataset (question, answer)
-├── eval_decisions.py            # Sequential evaluation harness using ollama.systemone
-├── evaluation_results.json      # Complete per-question predictions, probabilities, and timings
-├── eval_llm.py                  # Ollama chat-based tri-state evaluator (model selectable)
-├── eval_medgemma.json           # Archived LLM evaluation result (model metadata unavailable)
-├── evaluation_llm_results.json  # Archived LLM evaluation result (model metadata unavailable)
-├── plot_results.py              # Generates the root-level specialty accuracy chart
-├── accuracy_by_specialty.png    # Chart generated from evaluation_results.json
-├── figures/                     # Publication figures (reliability diagram, risk-coverage, specialty CIs)
-├── tech_article.md              # Full 10-page technical paper analyzing the evaluation results
-└── requirements.txt             # Python dependencies
-```
+## Setup
 
----
-
-## Setup & Usage
-
-### 1. Install Dependencies
+Use Python 3. Install the project dependencies in a virtual environment:
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-Requires a running [Ollama](https://ollama.com/) instance with `pplx-decider-flash` available via `ollama.systemone`.
+Evaluation scripts also require a running [Ollama](https://ollama.com/) service and the model or interface used for the selected evaluation. The decision evaluation expects `pplx-decider-flash` to be available through `ollama.systemone`. The chat evaluation requires the selected model to be available to Ollama.
 
-### 2. Build & Validate Dataset
+## Usage
+
+### Rebuild and validate the dataset
 
 ```bash
-python3 build_dataset.py
+python build_dataset.py
 ```
 
-Generates `med_decisions.json` and `med_decisions_minimal.json` from the 41 modules in `data_catalog/`.
+This validates the 41 source modules, checks question uniqueness and answer labels, and writes both dataset JSON files in the repository root.
 
-### 3. Run Evaluation
+### Run the decision-model evaluation
 
 ```bash
-python3 eval_decisions.py
+python eval_decisions.py
 ```
 
-Queries `pplx-decider-flash` on every item in `med_decisions.json` and writes aggregate metrics and per-question details to `evaluation_results.json`.
+This evaluates every record in `med_decisions.json` sequentially and writes per-question predictions, probabilities, timing, and summary metrics to `evaluation_results.json`. It replaces the existing output file.
 
-### 4. Run an Ollama chat model evaluation
+### Run an Ollama chat-model evaluation
 
 ```bash
-python3 eval_llm.py --model medgemma
+python eval_llm.py --model medgemma
 ```
 
-The `--model` option accepts an Ollama model name and defaults to `medgemma`. The evaluator writes its summary and per-question predictions to `evaluation_llm_results.json`, replacing that file if it already exists. Ensure the selected model is available in your Ollama instance before starting the 4,100-question run.
+The model option is configurable (also `-m`) and defaults to `medgemma`. This runs all 4,100 questions and replaces `evaluation_llm_results.json` with the new run. The output does not store the selected model name; record the model and run configuration separately when retaining results.
 
-### 5. Generate the specialty accuracy chart
+### Regenerate the specialty chart
 
 ```bash
-python3 plot_results.py
+python plot_results.py
 ```
 
-This reads `evaluation_results.json` and writes `accuracy_by_specialty.png` in the repository root. The publication figures in `figures/` are checked-in artifacts; this script does not regenerate them.
+This reads `evaluation_results.json` and writes `accuracy_by_specialty.png`. The publication figures in `figures/` are checked-in artifacts and are not generated by this script.
 
----
+## Data format
+
+Each item in `med_decisions.json` has this shape:
+
+```json
+{
+  "question": "Example clinical question?",
+  "answer": "uncertain",
+  "specialty": "Cardiology",
+  "explanation": "The answer depends on the clinical context."
+}
+```
+
+Allowed answer values are `true`, `false`, and `uncertain`. The minimal dataset retains only `question` and `answer`.
 
 ## Figures
 
-- `figures/fig1_reliability_diagram.png` — 6-bin calibration reliability diagram (`ECE = 0.0766`).
-- `figures/fig2_risk_coverage.png` — Selective prediction accuracy and `false` $\rightarrow$ `true` error count vs. coverage.
-- `figures/fig3_specialty_accuracy.png` — Per-specialty accuracy with 95% Wilson confidence intervals across all 41 specialties.
-- [`accuracy_by_specialty.png`](accuracy_by_specialty.png) — Specialty accuracy chart generated by `plot_results.py` from `evaluation_results.json`.
+- [Reliability diagram](figures/fig1_reliability_diagram.png) — calibration by confidence bin
+- [Risk-coverage plot](figures/fig2_risk_coverage.png) — selective accuracy and false-to-true errors across confidence thresholds
+- [Specialty accuracy with confidence intervals](figures/fig3_specialty_accuracy.png) — per-specialty results with 95% Wilson intervals
+- [Specialty accuracy chart](accuracy_by_specialty.png) — generated by `plot_results.py`
 
----
+## Limitations and responsible use
 
-## Disclaimer
-
-`med_decisions.json` is a synthetic, offline benchmark containing no protected health information (PHI). Neither the dataset nor `pplx-decider-flash` is validated or cleared for clinical diagnosis, treatment selection, or autonomous patient-facing medical advice.
+MedDecisions is a synthetic benchmark with a fixed, balanced label distribution. Scores depend on the dataset, model, prompt, interface, and run configuration; they should not be interpreted as clinical validation or generalized to patient populations. In particular, a high-confidence prediction can still be wrong. The benchmark and included models are for research and evaluation only, not autonomous clinical decision-making.
